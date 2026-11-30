@@ -362,7 +362,7 @@ export const authOptions: NextAuthOptions = {
   ],
   // @ts-ignore
   adapter: CustomPrismaAdapter(prisma),
-  // BrewCC: the session expires after an hour without activity (see session-policy)
+  // BrewCC: the session expires after a day without activity (see session-policy)
   session: { strategy: "jwt", maxAge: SESSION_IDLE_TIMEOUT_SECONDS },
   cookies: {
     sessionToken: {

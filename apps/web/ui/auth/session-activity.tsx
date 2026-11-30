@@ -29,8 +29,8 @@ function writeShared(time: number) {
 }
 
 // BrewCC/BrewCC: keeps the session alive while the user works (refreshes the cookie at
-// most every 5 minutes on clicks, typing or scrolling) and signs out after an hour without
-// activity in any tab. The server enforces the same hour through the cookie's lifetime.
+// most every 5 minutes on clicks, typing or scrolling) and signs out after a day without
+// activity in any tab. The server enforces the same day through the cookie's lifetime.
 export function SessionActivity() {
   const { status } = useSession();
 
@@ -51,7 +51,7 @@ export function SessionActivity() {
       }
       if (now - lastRefresh > SESSION_REFRESH_INTERVAL_MS) {
         lastRefresh = now;
-        // re-issues the session cookie with a fresh one-hour lifetime
+        // re-issues the session cookie with a fresh one-day lifetime
         void getSession();
       }
     };

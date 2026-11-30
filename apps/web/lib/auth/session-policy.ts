@@ -1,10 +1,10 @@
 // BrewCC/BrewCC session policy.
 // - Idle: the session cookie lives SESSION_IDLE_TIMEOUT_SECONDS and is extended while the
 //   user is active (the dashboard refreshes it at most every SESSION_REFRESH_INTERVAL_MS),
-//   so an unused dashboard signs out after an hour.
+//   so an unused dashboard signs out after a day.
 // - Absolute: whatever the activity, a login is valid at most SESSION_MAX_AGE_MS.
 
-export const SESSION_IDLE_TIMEOUT_SECONDS = 60 * 60; // 1 hour
+export const SESSION_IDLE_TIMEOUT_SECONDS = 24 * 60 * 60; // 1 day
 export const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 export const SESSION_REFRESH_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 

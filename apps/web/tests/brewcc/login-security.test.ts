@@ -8,8 +8,8 @@ import { isTurnstileEnabled, verifyTurnstile } from "@/lib/auth/turnstile";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 describe("session policy", () => {
-  test("idle timeout is one hour, absolute limit seven days", () => {
-    expect(SESSION_IDLE_TIMEOUT_SECONDS).toBe(3600);
+  test("idle timeout is one day, absolute limit seven days", () => {
+    expect(SESSION_IDLE_TIMEOUT_SECONDS).toBe(86400);
     expect(SESSION_MAX_AGE_MS).toBe(7 * 24 * 3600 * 1000);
   });
 

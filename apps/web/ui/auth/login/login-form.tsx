@@ -35,7 +35,7 @@ export const errorCodes = {
   "too-many-login-attempts": "Too many login attempts. Please try again later.",
   "email-not-verified": "Please verify your email address.",
   "session-expired":
-    "You were signed out after 1 hour without activity. Please log in again.",
+    "You were signed out after 1 day without activity. Please log in again.",
   "captcha-failed":
     "Please complete the security check (CAPTCHA) and try again.",
   "require-saml-sso":
