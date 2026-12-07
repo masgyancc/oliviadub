@@ -21,6 +21,7 @@ type Report = {
   saved: boolean;
   carriedFrom: string | null;
   bill: Bill;
+  aliases?: Record<string, string>; // the viewing admin's private aliases, by email
   errors: { local: string | null; peer: string | null };
 };
 
@@ -340,8 +341,18 @@ export function BillingReport() {
                           )}
                         />
                         <div className="min-w-0">
-                          <div className="truncate font-medium text-neutral-900">
-                            {u.email}
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="truncate font-medium text-neutral-900">
+                              {u.email}
+                            </span>
+                            {report?.aliases?.[u.email] && (
+                              <span
+                                title="Private alias, only visible to you"
+                                className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200"
+                              >
+                                {report.aliases[u.email]}
+                              </span>
+                            )}
                           </div>
                           {u.name && (
                             <div className="truncate text-xs text-neutral-500">{u.name}</div>
