@@ -1,3 +1,4 @@
+import { Announcements } from "@/ui/layout/announcements";
 import { MainNav } from "@/ui/layout/main-nav";
 import { AppSidebarNav } from "@/ui/layout/sidebar/app-sidebar-nav";
 import Toolbar from "@/ui/layout/toolbar/toolbar";
@@ -18,6 +19,8 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <MainNav sidebar={AppSidebarNav}>{children}</MainNav>
       </div>
       <Toolbar show={["onboarding"]} />
+      {/* BrewCC: notifications posted from Admin → Notifications */}
+      <Announcements />
     </ModalProvider>
   );
 }

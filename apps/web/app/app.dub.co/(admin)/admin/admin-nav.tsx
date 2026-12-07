@@ -12,6 +12,7 @@ const TABS = [
   { href: "/admin/analytics", label: "Analytics" },
   { href: "/admin/audit-log", label: "Audit Log" },
   { href: "/admin/billing", label: "Billing" },
+  { href: "/admin/notifications", label: "Notifications" },
   { href: "/admin/settings", label: "Settings" },
 ];
 
