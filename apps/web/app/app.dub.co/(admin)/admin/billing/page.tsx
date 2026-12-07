@@ -10,8 +10,9 @@ export default function AdminBillingPage() {
         One shared bill for BrewCC and BrewAds, the same in both admin panels.
         The Vercel bill is split 50:50 between the two apps; each app's costs
         are then split between its users by their share of its clicks. A user
-        of both apps gets one total with a line per app. Domains are not
-        included.
+        of both apps gets one total with a line per app. Clicks are counted
+        per month in WIB. Every approved user is listed, new users at $0 until
+        they get clicks. Domains are not included.
       </p>
       <BillingReport />
     </div>

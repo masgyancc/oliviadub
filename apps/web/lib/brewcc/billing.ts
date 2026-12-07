@@ -125,14 +125,14 @@ export function computeBill(costs: MonthCosts, usages: AppUsage[]): Bill {
   const unassigned = { ...pools };
 
   for (const usage of usages) {
-    const users = usage.users.filter((u) => u.clicks > 0);
+    // users without clicks are listed too (new users show up at $0)
+    const users = usage.users;
     const appClicks = users.reduce((s, u) => s + u.clicks, 0);
     clicks[usage.app] = appClicks;
-    if (appClicks === 0) continue;
 
-    unassigned[usage.app] = 0;
+    if (appClicks > 0) unassigned[usage.app] = 0;
     const shares = splitCents(
-      pools[usage.app],
+      appClicks > 0 ? pools[usage.app] : 0,
       users.map((u) => u.clicks),
     );
     users.forEach((u, i) => {
@@ -162,15 +162,29 @@ export function computeBill(costs: MonthCosts, usages: AppUsage[]): Bill {
       brewcc: unassigned.brewcc / 100,
       brewads: unassigned.brewads / 100,
     },
-    users: [...byEmail.values()].sort((a, b) => b.total - a.total),
+    users: [...byEmail.values()].sort(
+      (a, b) =>
+        b.total - a.total ||
+        userClicks(b) - userClicks(a) ||
+        a.email.localeCompare(b.email),
+    ),
   };
 }
 
-// first and next month boundaries (UTC) for "2026-11"
-export function monthRange(month: string) {
+const userClicks = (u: Bill["users"][number]) =>
+  Object.values(u.apps).reduce((s, l) => s + (l?.clicks ?? 0), 0);
+
+// Clicks are counted per month in WIB (UTC+7, no daylight saving), the timezone the
+// users' own Analytics pages use, so a user's monthly clicks match what they see.
+export const BILLING_UTC_OFFSET_HOURS = 7;
+
+// first and next month boundaries for "2026-11", as UTC instants; with an offset,
+// the month starts at 00:00 in that timezone (e.g. 7 → 2026-10-31 17:00 UTC)
+export function monthRange(month: string, utcOffsetHours = 0) {
   const [y, m] = month.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, 1));
-  const end = new Date(Date.UTC(y, m, 1));
+  const shift = utcOffsetHours * 60 * 60 * 1000;
+  const start = new Date(Date.UTC(y, m - 1, 1) - shift);
+  const end = new Date(Date.UTC(y, m, 1) - shift);
   return { start, end };
 }
 

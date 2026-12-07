@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { timingSafeEqual } from "crypto";
 import {
   AppUsage,
+  BILLING_UTC_OFFSET_HOURS,
   BillingApp,
   emptyCosts,
   MonthCosts,
@@ -38,12 +39,17 @@ export function isBillingSecretValid(provided: string | null) {
 
 const tbTime = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
 
-// clicks per workspace in the month, from Tinybird
+// clicks per workspace in the month, from Tinybird. Reads dub_click_events_mv – the same
+// source as each workspace's Analytics page – where a click recorded without a workspace
+// gets it from the link's metadata. Clicks still without one are keyed "link:<id>" and
+// resolved through the Link table below, so they aren't silently dropped.
 async function clicksByWorkspace(month: string) {
-  const { start, end } = monthRange(month);
+  // months follow WIB, like the users' own Analytics pages
+  const { start, end } = monthRange(month, BILLING_UTC_OFFSET_HOURS);
   const sql =
-    "SELECT workspace_id, count() AS clicks FROM dub_click_events " +
-    `WHERE timestamp >= toDateTime('${tbTime(start)}') AND timestamp < toDateTime('${tbTime(end)}') ` +
+    "SELECT if(ifNull(workspace_id, '') = '', concat('link:', link_id), workspace_id) AS workspace_id, " +
+    "count() AS clicks FROM dub_click_events_mv " +
+    `WHERE timestamp >= toDateTime('${tbTime(start)}', 'UTC') AND timestamp < toDateTime('${tbTime(end)}', 'UTC') ` +
     "GROUP BY workspace_id FORMAT JSON";
 
   const res = await fetch(`${process.env.TINYBIRD_API_URL}/v0/sql`, {
@@ -63,7 +69,32 @@ async function clicksByWorkspace(month: string) {
   const { data } = (await res.json()) as {
     data: { workspace_id: string; clicks: number }[];
   };
-  return data.filter((r) => r.workspace_id && Number(r.clicks) > 0);
+  const rows = data.filter((r) => r.workspace_id && Number(r.clicks) > 0);
+
+  // clicks without a workspace in Tinybird: take it from the link in the database
+  const linkIds = rows
+    .filter((r) => r.workspace_id.startsWith("link:"))
+    .map((r) => r.workspace_id.slice(5));
+  const links = linkIds.length
+    ? await prisma.link.findMany({
+        where: { id: { in: linkIds } },
+        select: { id: true, projectId: true },
+      })
+    : [];
+  const projectOf = new Map(links.map((l) => [l.id, l.projectId]));
+
+  const merged = new Map<string, number>();
+  for (const r of rows) {
+    const id = r.workspace_id.startsWith("link:")
+      ? projectOf.get(r.workspace_id.slice(5))
+      : normalizeWorkspaceId(r.workspace_id);
+    if (!id) continue; // link deleted or without workspace
+    merged.set(id, (merged.get(id) ?? 0) + Number(r.clicks));
+  }
+  return [...merged].map(([workspace_id, clicks]) => ({
+    workspace_id,
+    clicks,
+  }));
 }
 
 // This app's clicks for the month, attributed to each workspace's owner.
@@ -119,6 +150,40 @@ export async function getLocalUsage(month: string): Promise<AppUsage> {
       clicks: Number(row.clicks),
     });
     users.set(email, entry);
+  }
+
+  // every approved user is listed, also new ones without clicks (or a workspace) yet,
+  // so the report shows them from the day they're approved – with $0 until they get clicks
+  const approved = await prisma.user.findMany({
+    where: { status: "approved", email: { not: null } },
+    select: {
+      email: true,
+      name: true,
+      projects: {
+        where: { role: "owner" },
+        select: { project: { select: { slug: true, name: true } } },
+      },
+    },
+  });
+  for (const u of approved) {
+    const email = u.email!.toLowerCase();
+    const entry = users.get(email);
+    const owned = u.projects.map(({ project }) => project);
+    if (!entry) {
+      users.set(email, {
+        email,
+        name: u.name,
+        clicks: 0,
+        workspaces: owned.map((p) => ({ slug: p.slug, name: p.name, clicks: 0 })),
+      });
+      continue;
+    }
+    // owned workspaces without clicks this month, so the breakdown is complete
+    for (const p of owned) {
+      if (!entry.workspaces.some((w) => w.slug === p.slug)) {
+        entry.workspaces.push({ slug: p.slug, name: p.name, clicks: 0 });
+      }
+    }
   }
 
   return { app: currentBillingApp(), users: [...users.values()] };

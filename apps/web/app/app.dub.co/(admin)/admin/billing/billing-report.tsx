@@ -271,7 +271,10 @@ export function BillingReport() {
               `${BILLING_APP_LABEL[app]} share`,
               `${usd(bill.pools[app])} · ${num(bill.clicks[app])} clicks`,
             ]),
-            ["Users billed", num(bill.users.length)],
+            [
+              "Users billed",
+              `${num(bill.users.filter((u) => u.total > 0).length)} of ${num(bill.users.length)}`,
+            ],
           ].map(([label, value]) => (
             <div key={label} className="rounded-xl border border-neutral-200 bg-white p-4">
               <div className="text-xs text-neutral-500">{label}</div>
