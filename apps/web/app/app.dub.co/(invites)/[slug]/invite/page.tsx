@@ -74,6 +74,7 @@ export default async function WorkspaceInvitePage({
               where: {
                 user: {
                   isMachine: false,
+                  parentUserId: null, // staff accounts are not billed seats
                 },
               },
               orderBy: {

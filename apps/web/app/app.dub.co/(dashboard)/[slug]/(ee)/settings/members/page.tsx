@@ -11,6 +11,7 @@ import {
 } from "@/lib/workspace-roles";
 import { PageContent } from "@/ui/layout/page-content";
 import { PageWidthWrapper } from "@/ui/layout/page-width-wrapper";
+import { useAddStaffModal } from "@/ui/modals/add-staff-modal";
 import { useInviteCodeModal } from "@/ui/modals/invite-code-modal";
 import { useInviteWorkspaceUserModal } from "@/ui/modals/invite-workspace-user-modal";
 import { useRemoveWorkspaceUserModal } from "@/ui/modals/remove-workspace-user-modal";
@@ -57,6 +58,8 @@ export default function WorkspaceMembersPage() {
 
   const { setShowInviteCodeModal, InviteCodeModal } = useInviteCodeModal();
 
+  const { setShowAddStaffModal, AddStaffModal } = useAddStaffModal();
+
   const { role, plan, planPeriod, usersLimit, slug } = useWorkspace();
   const { data: session } = useSession();
   const { id: workspaceId } = useWorkspace();
@@ -97,7 +100,8 @@ export default function WorkspaceMembersPage() {
   const inviteCount = invitesForCount?.length ?? 0;
 
   const activeUserCount =
-    workspaceUsers?.filter((user) => !user.isMachine).length ?? 0;
+    workspaceUsers?.filter((user) => !user.isMachine && !user.parentUserId)
+      .length ?? 0;
 
   const isAtUserLimit =
     usersLimit != null &&
@@ -305,6 +309,7 @@ export default function WorkspaceMembersPage() {
     <>
       <InviteWorkspaceUserModal />
       <InviteCodeModal />
+      <AddStaffModal />
       <PageContent
         title="Members"
         titleInfo={{
@@ -321,6 +326,12 @@ export default function WorkspaceMembersPage() {
               disabledTooltip={
                 inviteNewTeammatesError || inviteUserLimitError || undefined
               }
+            />
+            <Button
+              text="Add staff"
+              variant="secondary"
+              onClick={() => setShowAddStaffModal(true)}
+              className="h-9 w-fit"
             />
             <Button
               icon={<LinkIcon className="h-4 w-4 text-neutral-800" />}

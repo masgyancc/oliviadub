@@ -224,5 +224,6 @@ export const workspaceUserSchema = z.object({
   image: z.string().nullish(),
   role: z.enum(WorkspaceRole),
   isMachine: z.boolean().default(false),
+  parentUserId: z.string().nullish(), // set for staff accounts (not billed seats)
   createdAt: z.date(),
 });

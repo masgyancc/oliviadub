@@ -68,6 +68,7 @@ export const POST = withSession(async ({ session, params }) => {
               where: {
                 user: {
                   isMachine: false,
+                  parentUserId: null, // staff accounts are not billed seats
                 },
               },
             },
@@ -127,6 +128,7 @@ export const POST = withSession(async ({ session, params }) => {
         projectId: workspace.id,
         user: {
           isMachine: false,
+          parentUserId: null, // staff accounts are not billed seats
         },
       },
     });

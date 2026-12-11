@@ -97,6 +97,7 @@ export const POST = withWorkspace(
             projectId: workspace.id,
             user: {
               isMachine: false,
+              parentUserId: null, // staff accounts are not billed seats
             },
           },
         }),

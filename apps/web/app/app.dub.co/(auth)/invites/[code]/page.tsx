@@ -59,6 +59,7 @@ async function VerifyInvite({ code }: { code: string }) {
             where: {
               user: {
                 isMachine: false,
+                parentUserId: null, // staff accounts are not billed seats
               },
             },
           },

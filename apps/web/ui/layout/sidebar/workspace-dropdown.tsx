@@ -129,7 +129,8 @@ function WorkspaceList({
   const pathname = usePathname();
 
   const { users } = useWorkspaceUsers();
-  const membersCount = users?.filter((user) => !user.isMachine).length ?? 0;
+  const membersCount =
+    users?.filter((user) => !user.isMachine && !user.parentUserId).length ?? 0;
 
   const href = useCallback(
     (slug: string) => {
