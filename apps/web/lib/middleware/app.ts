@@ -13,6 +13,11 @@ import { NewLinkMiddleware } from "./new-link";
 import { appRedirect } from "./utils/app-redirect";
 import { getDefaultWorkspace } from "./utils/get-default-workspace";
 import { getUserViaToken } from "./utils/get-user-via-token";
+import {
+  clearSessionCookies,
+  SESSION_ENDED_ERROR,
+  sessionCookieNames,
+} from "./utils/stale-session";
 import { hasPendingInvites } from "./utils/has-pending-invites";
 import { isTopLevelSettingsRedirect } from "./utils/is-top-level-settings-redirect";
 import { parse } from "./utils/parse";
@@ -31,6 +36,40 @@ export async function AppMiddleware(req: NextRequest) {
   }
 
   const user = await getUserViaToken(req);
+
+  // BrewCC: a session cookie without a user (login past the 7-day limit) is removed, and
+  // the login page says the session ended – otherwise logging in again is refused
+  const staleCookies = user ? [] : sessionCookieNames(req);
+  if (staleCookies.length) {
+    const onAuthPage = [
+      "/login",
+      "/forgot-password",
+      "/register",
+      "/auth/saml",
+    ].includes(path);
+    if (onAuthPage || isPublicPath(path)) {
+      const showNotice =
+        path === "/login" && !req.nextUrl.searchParams.has("error");
+      if (showNotice) {
+        const url = req.nextUrl.clone();
+        url.searchParams.set("error", SESSION_ENDED_ERROR);
+        return clearSessionCookies(NextResponse.redirect(url), staleCookies);
+      }
+      return clearSessionCookies(
+        NextResponse.rewrite(new URL(`/app.dub.co${fullPath}`, req.url)),
+        staleCookies,
+      );
+    }
+    return clearSessionCookies(
+      NextResponse.redirect(
+        new URL(
+          `/login?error=${SESSION_ENDED_ERROR}${path === "/" ? "" : `&next=${encodeURIComponent(fullPath)}`}`,
+          req.url,
+        ),
+      ),
+      staleCookies,
+    );
+  }
 
   // if there's no user and the path is not a public page, redirect to /login
   if (
