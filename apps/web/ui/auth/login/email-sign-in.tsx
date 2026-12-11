@@ -1,7 +1,6 @@
 import { checkAccountExistsAction } from "@/lib/actions/check-account-exists";
 import { testIds } from "@/lib/e2e/test-ids";
 import { Button, Input, useMediaQuery } from "@dub/ui";
-import { cn } from "@dub/utils";
 import { signIn } from "next-auth/react";
 import { useAction } from "next-safe-action/hooks";
 import Link from "next/link";
@@ -15,6 +14,9 @@ import {
 } from "../turnstile-widget";
 import { errorCodes, LoginFormContext } from "./login-form";
 
+// BrewAds/BrewCC: one-step email + password login (no magic-link email, no second step).
+// Accounts created with Google and without a password sign in with Google, or set a
+// password through "Forgot password?".
 export const EmailSignIn = ({ next }: { next?: string }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -22,22 +24,12 @@ export const EmailSignIn = ({ next }: { next?: string }) => {
   const { isMobile } = useMediaQuery();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  // BrewCC: CAPTCHA token for password login (Turnstile, when configured)
+  // CAPTCHA token for password login (Turnstile, when configured)
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captcha = useRef<TurnstileHandle>(null);
-  const captchaMissing =
-    Boolean(TURNSTILE_SITE_KEY) && Boolean(password) && !captchaToken;
 
-  const {
-    showPasswordField,
-    setShowPasswordField,
-    setClickedMethod,
-    authMethod,
-    setAuthMethod,
-    clickedMethod,
-    setLastUsedAuthMethod,
-    setShowSSOOption,
-  } = useContext(LoginFormContext);
+  const { setClickedMethod, clickedMethod, setLastUsedAuthMethod } =
+    useContext(LoginFormContext);
 
   const { executeAsync, isPending } = useAction(checkAccountExistsAction, {
     onError: ({ error }) => {
@@ -45,184 +37,127 @@ export const EmailSignIn = ({ next }: { next?: string }) => {
     },
   });
 
+  const fail = (message: string, testId?: string) => {
+    setClickedMethod(undefined);
+    toast.error(message, testId ? { testId } : undefined);
+  };
+
   return (
-    <>
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!email || !password) {
+          return fail(errorCodes["no-credentials"]);
+        }
+        if (TURNSTILE_SITE_KEY && !captchaToken) {
+          return fail(errorCodes["captcha-failed"]);
+        }
 
-          // Check if the user can enter a password, and if so display the field
-          if (!showPasswordField) {
-            const result = await executeAsync({ email });
+        setClickedMethod("email");
 
-            if (!result?.data) {
-              return;
-            }
+        // clear messages for accounts that can't use a password here
+        const check = await executeAsync({ email });
+        if (!check?.data) {
+          setClickedMethod(undefined);
+          return;
+        }
+        const { accountExists, hasPassword, requireSAML } = check.data;
+        if (requireSAML) {
+          return fail(errorCodes["require-saml-sso"]);
+        }
+        if (!accountExists) {
+          return fail(
+            "No account found with that email address.",
+            testIds.auth.loginNoAccount,
+          );
+        }
+        if (!hasPassword) {
+          return fail(
+            "This account has no password yet. Continue with Google, or use “Forgot password?” to set one.",
+          );
+        }
 
-            const { accountExists, hasPassword, requireSAML } = result.data;
+        const response = await signIn("credentials", {
+          email,
+          password,
+          redirect: false,
+          callbackUrl: finalNext || "/workspaces",
+          ...(captchaToken && { turnstileToken: captchaToken }),
+        });
 
-            if (requireSAML) {
-              setClickedMethod(undefined);
-              toast.error(
-                "Your organization requires authentication through your company's identity provider.",
-              );
-              return;
-            }
+        // a CAPTCHA token works once; get a fresh one for the next try
+        captcha.current?.reset();
+        setCaptchaToken(null);
 
-            if (accountExists && hasPassword) {
-              setShowPasswordField(true);
-              return;
-            }
+        if (!response) {
+          setClickedMethod(undefined);
+          return;
+        }
 
-            if (!accountExists) {
-              setClickedMethod(undefined);
-              toast.error("No account found with that email address.", {
-                testId: testIds.auth.loginNoAccount,
-              });
-              return;
-            }
-          }
+        if (response.error) {
+          return fail(
+            errorCodes[response.error] || response.error,
+            response.error === "invalid-credentials"
+              ? testIds.auth.loginInvalidCredentials
+              : undefined,
+          );
+        }
 
-          setClickedMethod("email");
-
-          const result = await executeAsync({ email });
-
-          if (!result?.data) {
-            return;
-          }
-
-          const { accountExists, hasPassword } = result.data;
-
-          if (!accountExists) {
-            setClickedMethod(undefined);
-            toast.error("No account found with that email address.", {
-              testId: testIds.auth.loginNoAccount,
-            });
-            return;
-          }
-
-          const provider = password && hasPassword ? "credentials" : "email";
-
-          if (provider === "credentials" && captchaMissing) {
-            setClickedMethod(undefined);
-            toast.error(errorCodes["captcha-failed"]);
-            return;
-          }
-
-          const response = await signIn(provider, {
-            email,
-            redirect: false,
-            callbackUrl: finalNext || "/workspaces",
-            ...(password && { password }),
-            ...(provider === "credentials" &&
-              captchaToken && { turnstileToken: captchaToken }),
-          });
-
-          // a CAPTCHA token works once; get a fresh one for the next try
-          if (provider === "credentials") captcha.current?.reset();
-
-          if (!response) {
-            return;
-          }
-
-          if (response.error) {
-            if (response.error === "invalid-credentials") {
-              toast.error(errorCodes[response.error], {
-                testId: testIds.auth.loginInvalidCredentials,
-              });
-            } else if (errorCodes[response.error]) {
-              toast.error(errorCodes[response.error]);
-            } else {
-              toast.error(response.error);
-            }
-
-            setClickedMethod(undefined);
-            return;
-          }
-
-          setLastUsedAuthMethod("email");
-
-          if (provider === "email") {
-            toast.success("Email sent - check your inbox!");
-            setEmail("");
-            setClickedMethod(undefined);
-            return;
-          }
-
-          if (provider === "credentials") {
-            router.push(response?.url || finalNext || "/workspaces");
-          }
-        }}
-        className="flex flex-col gap-y-6"
-      >
-        {authMethod === "email" && (
-          <label>
-            <span className="text-content-emphasis mb-2 block text-sm font-medium leading-none">
-              Work email
-            </span>
-            <input
-              id="email"
-              name="email"
-              autoFocus={!isMobile && !showPasswordField}
-              type="email"
-              placeholder="panic@thedis.co"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              size={1}
-              className={cn(
-                "block w-full min-w-0 appearance-none rounded-md border border-neutral-300 px-3 py-2 placeholder-neutral-400 shadow-sm focus:border-black focus:outline-none focus:ring-black sm:text-sm",
-                {
-                  "pr-10": isPending,
-                },
-              )}
-            />
-          </label>
-        )}
-
-        {showPasswordField && (
-          <label>
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-content-emphasis block text-sm font-medium leading-none">
-                Password
-              </span>
-              <Link
-                href={`/forgot-password?email=${encodeURIComponent(email)}`}
-                className="text-content-subtle hover:text-content-emphasis text-xs leading-none underline underline-offset-2 transition-colors"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <Input
-              type="password"
-              autoFocus={!isMobile}
-              value={password}
-              placeholder="Password (optional)"
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-        )}
-
-        {showPasswordField && (
-          <TurnstileWidget ref={captcha} onToken={setCaptchaToken} />
-        )}
-
-        <Button
-          data-testid={testIds.auth.loginSubmit}
-          text={`Log in with ${password ? "password" : "email"}`}
-          {...(authMethod !== "email" && {
-            type: "button",
-            onClick: (e) => {
-              e.preventDefault();
-              setShowSSOOption(false);
-              setAuthMethod("email");
-            },
-          })}
-          loading={clickedMethod === "email" || isPending}
-          disabled={clickedMethod && clickedMethod !== "email"}
+        setLastUsedAuthMethod("email");
+        router.push(response.url || finalNext || "/workspaces");
+      }}
+      className="flex flex-col gap-y-5"
+    >
+      <label>
+        <span className="text-content-emphasis mb-2 block text-sm font-medium leading-none">
+          Email
+        </span>
+        <Input
+          id="email"
+          name="email"
+          type="email"
+          autoFocus={!isMobile}
+          placeholder="you@example.com"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
         />
-      </form>
-    </>
+      </label>
+
+      <label>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-content-emphasis block text-sm font-medium leading-none">
+            Password
+          </span>
+          <Link
+            href={`/forgot-password${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+            className="text-content-subtle hover:text-content-emphasis text-xs leading-none underline underline-offset-2 transition-colors"
+          >
+            Forgot password?
+          </Link>
+        </div>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          placeholder="Password"
+          autoComplete="current-password"
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </label>
+
+      <TurnstileWidget ref={captcha} onToken={setCaptchaToken} />
+
+      <Button
+        type="submit"
+        data-testid={testIds.auth.loginSubmit}
+        text="Log in"
+        loading={clickedMethod === "email" || isPending}
+        disabled={!!clickedMethod && clickedMethod !== "email"}
+      />
+    </form>
   );
 };

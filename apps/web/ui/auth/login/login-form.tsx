@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatedSizeContainer, Button } from "@dub/ui";
+import { AnimatedSizeContainer } from "@dub/ui";
 import { useSearchParams } from "next/navigation";
 import {
   ComponentType,
@@ -36,6 +36,8 @@ export const errorCodes = {
   "email-not-verified": "Please verify your email address.",
   "session-expired":
     "You were signed out after 1 day without activity. Please log in again.",
+  "session-ended":
+    "Your session has ended (a login lasts at most 7 days). Please log in again.",
   "captcha-failed":
     "Please complete the security check (CAPTCHA) and try again.",
   "require-saml-sso":
@@ -74,15 +76,17 @@ export const LoginFormContext = createContext<{
   setShowSSOOption: () => {},
 });
 
+// BrewCC: the login page offers email + password, then Google
 export default function LoginForm({
-  methods = [...authMethods],
+  methods = ["email", "google"],
   next,
 }: {
   methods?: AuthMethod[];
   next?: string;
 }) {
   const searchParams = useSearchParams();
-  const [showPasswordField, setShowPasswordField] = useState(false);
+  // the password box is always shown with the email box
+  const [showPasswordField, setShowPasswordField] = useState(true);
   const [showSSOOption, setShowSSOOption] = useState(false);
   const [clickedMethod, setClickedMethod] = useState<AuthMethod | undefined>(
     undefined,
@@ -147,8 +151,6 @@ export default function LoginForm({
 
   const AuthMethodComponent = currentAuthProvider?.component;
 
-  const showEmailPasswordOnly = authMethod === "email" && showPasswordField;
-
   return (
     <LoginFormContext.Provider
       value={{
@@ -176,27 +178,17 @@ export default function LoginForm({
               </div>
             )}
 
-            {showEmailPasswordOnly ? (
-              <div className="mt-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => setShowPasswordField(false)}
-                  text="Continue with another method"
-                />
-              </div>
-            ) : (
-              authProviders
-                .filter(
-                  (provider) =>
-                    provider.method !== authMethod &&
-                    methods.includes(provider.method),
-                )
-                .map((provider) => (
-                  <div key={provider.method}>
-                    <provider.component />
-                  </div>
-                ))
-            )}
+            {authProviders
+              .filter(
+                (provider) =>
+                  provider.method !== authMethod &&
+                  methods.includes(provider.method),
+              )
+              .map((provider) => (
+                <div key={provider.method}>
+                  <provider.component {...provider.props} />
+                </div>
+              ))}
           </div>
         </AnimatedSizeContainer>
       </div>
