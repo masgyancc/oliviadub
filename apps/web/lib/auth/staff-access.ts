@@ -19,7 +19,14 @@ const READ_ONLY_PATHS = [
   /^\/api\/folders$/,
   /^\/api\/links\/metatags$/,
   /^\/api\/links\/exists$/,
+  // counts the link filters show next to each domain / folder / tag
+  /^\/api\/domains\/count$/,
+  /^\/api\/folders\/count$/,
+  /^\/api\/tags\/count$/,
 ];
+
+// Tinybird gets the link ids in the query string, so keep the list short
+const MAX_ANALYTICS_LINK_IDS = 200;
 
 export async function enforceStaffAccess({
   staffUserId,
@@ -58,13 +65,30 @@ export async function enforceStaffAccess({
     return;
   }
 
-  // analytics: only for one of the staff's own links
-  if (method === "GET" && path === "/api/analytics" && searchParams.linkId) {
-    await assertOwnsLink({
-      staffUserId,
-      workspaceId,
-      linkId: searchParams.linkId,
-    });
+  // analytics: always limited to the staff's own links
+  if (method === "GET" && path === "/api/analytics") {
+    if (searchParams.linkId) {
+      // explicit links: every one must be theirs (no "-" prefix = NOT IN, no odd characters)
+      const ids = [...new Set(searchParams.linkId.split(","))];
+      if (ids.some((id) => !/^\w+$/.test(id))) throw forbidden();
+
+      const owned = await prisma.link.findMany({
+        where: { id: { in: ids }, projectId: workspaceId, userId: staffUserId },
+        select: { id: true },
+      });
+      if (owned.length !== ids.length) throw forbidden();
+    } else {
+      const own = await prisma.link.findMany({
+        where: { projectId: workspaceId, userId: staffUserId },
+        select: { id: true },
+        orderBy: { createdAt: "desc" },
+        take: MAX_ANALYTICS_LINK_IDS,
+      });
+      // no links yet: filter on an id that can't exist so the result is empty, not workspace-wide
+      searchParams.linkId = own.length
+        ? own.map((l) => l.id).join(",")
+        : "link_none";
+    }
     return;
   }
 

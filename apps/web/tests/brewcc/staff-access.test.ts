@@ -1,9 +1,14 @@
 import { enforceStaffAccess } from "@/lib/auth/staff-access";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-const { findUnique } = vi.hoisted(() => ({ findUnique: vi.fn() }));
+const { findUnique, findMany } = vi.hoisted(() => ({
+  findUnique: vi.fn(),
+  findMany: vi.fn(),
+}));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/prisma", () => ({ prisma: { link: { findUnique } } }));
+vi.mock("@/lib/prisma", () => ({
+  prisma: { link: { findUnique, findMany } },
+}));
 
 const STAFF = "user_staff";
 const WORKSPACE = "ws_master";
@@ -69,18 +74,52 @@ describe("staff access rules", () => {
     }
   });
 
-  test("analytics only for an own link", async () => {
-    await expect(run("GET", "/api/analytics")).rejects.toThrow();
+  test("analytics without a link filter is scoped to the staff's own links", async () => {
+    findMany.mockResolvedValue([{ id: "link_a" }, { id: "link_b" }]);
+    const params: Record<string, string> = {};
+    await run("GET", "/api/analytics", params);
+    expect(params.linkId).toBe("link_a,link_b");
+    // only this workspace + this staff are queried
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      projectId: WORKSPACE,
+      userId: STAFF,
+    });
+  });
 
-    findUnique.mockResolvedValue({ userId: "user_owner", projectId: WORKSPACE });
-    await expect(
-      run("GET", "/api/analytics", { linkId: "link_owner" }),
-    ).rejects.toThrow();
+  test("analytics of a staff with no links is empty, never workspace-wide", async () => {
+    findMany.mockResolvedValue([]);
+    const params: Record<string, string> = {};
+    await run("GET", "/api/analytics", params);
+    expect(params.linkId).toBe("link_none");
+  });
 
-    findUnique.mockResolvedValue({ userId: STAFF, projectId: WORKSPACE });
+  test("analytics with an explicit link filter needs every link to be theirs", async () => {
+    findMany.mockResolvedValue([{ id: "link_own" }]);
     await expect(
       run("GET", "/api/analytics", { linkId: "link_own" }),
     ).resolves.toBeUndefined();
+
+    // asks for 2 links but only 1 is theirs
+    await expect(
+      run("GET", "/api/analytics", { linkId: "link_own,link_owner" }),
+    ).rejects.toThrow(/don't have access/);
+
+    // NOT IN / odd syntax is refused before touching the database
+    findMany.mockClear();
+    await expect(
+      run("GET", "/api/analytics", { linkId: "-link_own" }),
+    ).rejects.toThrow(/don't have access/);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  test("filter counts for domains, folders and tags are readable", async () => {
+    for (const p of [
+      "/api/domains/count",
+      "/api/folders/count",
+      "/api/tags/count",
+    ]) {
+      await expect(run("GET", p)).resolves.toBeUndefined();
+    }
   });
 
   test("everything else is denied, including the owner-only staff list", async () => {
