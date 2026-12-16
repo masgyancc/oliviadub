@@ -81,6 +81,8 @@ export const POST = withWorkspace(
         // the leader vouches for the staff email, so password login works right away
         emailVerified: new Date(),
         parentUserId: session.user.id,
+        // without this the staff lands on onboarding and creates a workspace of their own
+        defaultWorkspace: workspace.slug,
         // staff share the leader's approval status
         status: leader.status,
         notificationPreferences: { create: {} },

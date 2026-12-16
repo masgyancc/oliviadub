@@ -42,6 +42,7 @@ type SidebarNavData = {
   pathname: string;
   queryString: string;
   session?: Session | null;
+  role?: string;
 };
 
 const NAV_GROUPS: SidebarNavGroups<SidebarNavData> = ({ slug, pathname }) => [
@@ -57,7 +58,7 @@ const NAV_GROUPS: SidebarNavGroups<SidebarNavData> = ({ slug, pathname }) => [
 
 const NAV_AREAS: SidebarNavAreas<SidebarNavData> = {
   // short links
-  links: ({ slug, pathname, queryString }) => ({
+  links: ({ slug, pathname, queryString, role }) => ({
     title: "Short Links",
     direction: "left",
     content: [
@@ -89,6 +90,16 @@ const NAV_AREAS: SidebarNavAreas<SidebarNavData> = {
             icon: Globe,
             href: `/${slug}/links/domains`,
           },
+          // BrewCC: only the workspace owner monitors staff links
+          ...(role === "owner"
+            ? [
+                {
+                  name: "Staff Links",
+                  icon: Users6,
+                  href: `/${slug}/links/staff` as `/${string}`,
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -266,7 +277,7 @@ export function AppSidebarNav({
   const pathname = usePathname();
   const { router, getQueryString } = useRouterStuff();
   const { data: session } = useSession();
-  const { plan, trialEndsAt } = useWorkspace();
+  const { plan, trialEndsAt, role } = useWorkspace();
 
   const currentArea = useMemo(() => {
     return pathname.startsWith("/account/settings")
@@ -309,6 +320,7 @@ export function AppSidebarNav({
           include: ["folderId"],
         }),
         session: session || undefined,
+        role,
       }}
       switcher={<WorkspaceDropdown />}
       toolContent={toolContent}

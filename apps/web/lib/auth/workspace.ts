@@ -27,6 +27,7 @@ import { getFeatureFlags } from "../edge-config";
 import { hashToken } from "./hash-token";
 import { assertUserApproved } from "./platform-access";
 import { rateLimitRequest } from "./rate-limit-request";
+import { enforceStaffAccess } from "./staff-access";
 import { TokenCacheItem, tokenCache } from "./token-cache";
 import { Session, getSession } from "./utils";
 
@@ -375,6 +376,7 @@ export const withWorkspace = (
                 role: true,
                 defaultFolderId: true,
                 workspacePreferences: !apiKey, // Hide from API
+                user: { select: { parentUserId: true } },
               },
             },
           },
@@ -431,6 +433,18 @@ export const withWorkspace = (
         // Only workspace owners can create machine users
         if (session.user.isMachine) {
           workspace.users[0].role = "owner";
+        }
+
+        // BrewCC: staff accounts are limited to the links they created
+        if ((workspace.users[0] as any).user?.parentUserId) {
+          await enforceStaffAccess({
+            staffUserId: session.user.id,
+            workspaceId: workspace.id,
+            method: req.method,
+            pathname: req.nextUrl.pathname,
+            searchParams,
+            isApiKey: Boolean(apiKey),
+          });
         }
 
         const rolePermissions = getPermissionsByRole(workspace.users[0].role);

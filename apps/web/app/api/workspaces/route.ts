@@ -74,6 +74,18 @@ export const POST = withSession(async ({ req, session }) => {
     });
   }
 
+  // BrewCC: staff accounts work inside their leader's workspace, they can't create their own
+  const creator = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { parentUserId: true },
+  });
+  if (creator?.parentUserId) {
+    throw new DubApiError({
+      code: "forbidden",
+      message: "Staff accounts can't create workspaces.",
+    });
+  }
+
   try {
     let uploadedImageUrl: string | undefined;
 
