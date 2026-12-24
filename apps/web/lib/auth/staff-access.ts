@@ -58,6 +58,18 @@ export async function enforceStaffAccess({
 
   if (method === "GET" && READ_ONLY_PATHS.some((re) => re.test(path))) return;
 
+  // link info by domain+key or linkId (used by the full-page edit view)
+  if (method === "GET" && path === "/api/links/info") {
+    if (searchParams.linkId) {
+      await assertOwnsLink({ staffUserId, workspaceId, linkId: searchParams.linkId });
+    } else if (searchParams.domain && searchParams.key) {
+      await assertOwnsLinkByDomainKey({ staffUserId, workspaceId, domain: searchParams.domain, key: searchParams.key });
+    } else {
+      throw forbidden();
+    }
+    return;
+  }
+
   // single link: read / edit / delete only when the staff created it
   const linkMatch = path.match(/^\/api\/links\/([^/]+)$/);
   if (linkMatch && ["GET", "PATCH", "PUT", "DELETE"].includes(method)) {
@@ -106,6 +118,27 @@ async function assertOwnsLink({
 }) {
   const link = await prisma.link.findUnique({
     where: { id: linkId },
+    select: { userId: true, projectId: true },
+  });
+
+  if (!link || link.projectId !== workspaceId || link.userId !== staffUserId) {
+    throw forbidden();
+  }
+}
+
+async function assertOwnsLinkByDomainKey({
+  staffUserId,
+  workspaceId,
+  domain,
+  key,
+}: {
+  staffUserId: string;
+  workspaceId: string;
+  domain: string;
+  key: string;
+}) {
+  const link = await prisma.link.findUnique({
+    where: { domain_key: { domain, key } },
     select: { userId: true, projectId: true },
   });
 
