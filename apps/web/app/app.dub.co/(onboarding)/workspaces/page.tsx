@@ -10,12 +10,15 @@ import { ChevronRight, Magnifier, OfficeBuilding, Plus } from "@dub/ui/icons";
 import { cn } from "@dub/utils";
 import { SignedInHint } from "app/app.dub.co/(onboarding)/signed-in-hint";
 import { Command, useCommandState } from "cmdk";
+import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ComponentType, SVGProps, useState } from "react";
 
 export default function WorkspacesPage() {
   const { workspaces: visibleWorkspaces, error } = useWorkspaces();
+  const { data: session } = useSession();
+  const isStaff = !!session?.user?.parentUserId;
 
   return (
     <div className="flex min-h-[100dvh] w-full flex-col">
@@ -29,9 +32,9 @@ export default function WorkspacesPage() {
         ) : !visibleWorkspaces ? (
           <WorkspaceListSkeleton />
         ) : visibleWorkspaces.length > 0 ? (
-          <WorkspaceList workspaces={visibleWorkspaces} />
+          <WorkspaceList workspaces={visibleWorkspaces} isStaff={isStaff} />
         ) : (
-          <NoWorkspaces />
+          <NoWorkspaces isStaff={isStaff} />
         )}
       </div>
       <div className="w-full md:hidden">
@@ -67,7 +70,7 @@ function PageHeader({
   );
 }
 
-function WorkspaceList({ workspaces }: { workspaces: WorkspaceProps[] }) {
+function WorkspaceList({ workspaces, isStaff }: { workspaces: WorkspaceProps[]; isStaff: boolean }) {
   const router = useRouter();
   const { isMobile } = useMediaQuery();
   const { AddWorkspaceModal, setShowAddWorkspaceModal } =
@@ -135,22 +138,24 @@ function WorkspaceList({ workspaces }: { workspaces: WorkspaceProps[] }) {
         </Command.List>
       </Command>
 
-      <div className="mt-2 border-t border-neutral-200 pt-2">
-        <button
-          type="button"
-          onClick={() => setShowAddWorkspaceModal(true)}
-          className={cn(
-            "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-neutral-600 transition-colors duration-75",
-            "hover:bg-neutral-100 hover:text-neutral-900 active:bg-neutral-200/60",
-            "outline-none focus-visible:ring-2 focus-visible:ring-black/50",
-          )}
-        >
-          <div className="flex size-6 items-center justify-center rounded-full border border-dashed border-neutral-300 transition-colors duration-75 group-hover:border-neutral-400">
-            <Plus className="size-3 text-neutral-500 group-hover:text-neutral-700" />
-          </div>
-          Create workspace
-        </button>
-      </div>
+      {!isStaff && (
+        <div className="mt-2 border-t border-neutral-200 pt-2">
+          <button
+            type="button"
+            onClick={() => setShowAddWorkspaceModal(true)}
+            className={cn(
+              "group flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-neutral-600 transition-colors duration-75",
+              "hover:bg-neutral-100 hover:text-neutral-900 active:bg-neutral-200/60",
+              "outline-none focus-visible:ring-2 focus-visible:ring-black/50",
+            )}
+          >
+            <div className="flex size-6 items-center justify-center rounded-full border border-dashed border-neutral-300 transition-colors duration-75 group-hover:border-neutral-400">
+              <Plus className="size-3 text-neutral-500 group-hover:text-neutral-700" />
+            </div>
+            Create workspace
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -243,7 +248,7 @@ function WorkspaceListSkeleton() {
   );
 }
 
-function NoWorkspaces() {
+function NoWorkspaces({ isStaff }: { isStaff: boolean }) {
   const { AddWorkspaceModal, setShowAddWorkspaceModal } =
     useAddWorkspaceModal();
   const { setShowDeleteAccountModal, DeleteAccountModal } =
@@ -259,12 +264,14 @@ function NoWorkspaces() {
         description="Workspaces are where you manage your short links and analytics. Create one to get started."
       />
 
-      <Button
-        text="Create workspace"
-        icon={<Plus className="size-4" />}
-        onClick={() => setShowAddWorkspaceModal(true)}
-        className="mt-8 h-11 rounded-xl text-sm"
-      />
+      {!isStaff && (
+        <Button
+          text="Create workspace"
+          icon={<Plus className="size-4" />}
+          onClick={() => setShowAddWorkspaceModal(true)}
+          className="mt-8 h-11 rounded-xl text-sm"
+        />
+      )}
 
       <button
         type="button"

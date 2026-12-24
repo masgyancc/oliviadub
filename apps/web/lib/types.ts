@@ -177,6 +177,7 @@ export interface UserProps {
   provider: string | null;
   platformRole?: "user" | "master_admin";
   status?: "pending" | "approved" | "rejected" | "suspended";
+  parentUserId?: string | null;
 }
 
 export type DomainVerificationStatusProps =

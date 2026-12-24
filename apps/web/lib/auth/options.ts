@@ -542,7 +542,12 @@ export const authOptions: NextAuthOptions = {
       trigger?: "signIn" | "update" | "signUp";
     }) => {
       if (user) {
-        token.user = user;
+        // Fetch parentUserId for staff detection (not present in all provider responses)
+        const dbStaffCheck = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { parentUserId: true },
+        });
+        token.user = { ...user, parentUserId: dbStaffCheck?.parentUserId ?? null };
         // BrewCC: start of this login, for the 7-day limit
         token.loginAt = Date.now();
       }
@@ -566,6 +571,7 @@ export const authOptions: NextAuthOptions = {
             image: true,
             isMachine: true,
             defaultWorkspace: true,
+            parentUserId: true,
           },
         });
 

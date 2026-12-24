@@ -267,17 +267,19 @@ function WorkspaceList({
                 </Link>
               );
             })}
-            <button
-              key="add"
-              onClick={() => {
-                setOpenPopover(false);
-                setShowAddWorkspaceModal(true);
-              }}
-              className="group flex w-full cursor-pointer items-center gap-x-2.5 rounded-md p-2 text-neutral-700 transition-all duration-75 hover:bg-neutral-200/50 active:bg-neutral-200/80"
-            >
-              <Plus className="ml-0.5 size-4 text-neutral-500" />
-              <span className="block truncate">Create workspace</span>
-            </button>
+            {!session?.user?.parentUserId && (
+              <button
+                key="add"
+                onClick={() => {
+                  setOpenPopover(false);
+                  setShowAddWorkspaceModal(true);
+                }}
+                className="group flex w-full cursor-pointer items-center gap-x-2.5 rounded-md p-2 text-neutral-700 transition-all duration-75 hover:bg-neutral-200/50 active:bg-neutral-200/80"
+              >
+                <Plus className="ml-0.5 size-4 text-neutral-500" />
+                <span className="block truncate">Create workspace</span>
+              </button>
+            )}
           </div>
         </div>
       </ScrollContainer>

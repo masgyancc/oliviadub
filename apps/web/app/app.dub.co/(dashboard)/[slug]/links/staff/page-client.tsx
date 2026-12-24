@@ -1,6 +1,9 @@
 "use client";
 
 import useWorkspace from "@/lib/swr/use-workspace";
+import { useAddStaffModal } from "@/ui/modals/add-staff-modal";
+import { Button } from "@dub/ui";
+import { UserPlus } from "@dub/ui/icons";
 import { UserAvatar } from "@/ui/users/user-avatar";
 import { fetcher, nFormatter, timeAgo } from "@dub/utils";
 import Link from "next/link";
@@ -26,6 +29,21 @@ export function useStaffLinks() {
       : null,
     fetcher,
     { keepPreviousData: true },
+  );
+}
+
+export function AddStaffButton() {
+  const { AddStaffModal, setShowAddStaffModal } = useAddStaffModal();
+  return (
+    <>
+      <AddStaffModal />
+      <Button
+        text="Add staff"
+        icon={<UserPlus className="size-4" />}
+        onClick={() => setShowAddStaffModal(true)}
+        className="h-9 rounded-lg px-3 text-sm"
+      />
+    </>
   );
 }
 
@@ -67,14 +85,7 @@ export default function StaffLinksPageClient() {
       <div className="rounded-xl border border-dashed border-neutral-300 p-8 text-center">
         <p className="text-sm font-medium text-neutral-800">No staff yet</p>
         <p className="mt-1 text-sm text-neutral-500">
-          Add a staff account from{" "}
-          <Link
-            href={`/${slug}/settings/members`}
-            className="underline underline-offset-2"
-          >
-            Settings → Members
-          </Link>
-          . Their links will show up here.
+          Add a staff account using the button above. Their links will show up here.
         </p>
       </div>
     );
