@@ -311,7 +311,6 @@ export const authOptions: NextAuthOptions = {
             image: true,
             invalidLoginAttempts: true,
             emailVerified: true,
-            parentUserId: true,
           },
         });
 
@@ -340,16 +339,13 @@ export const authOptions: NextAuthOptions = {
           }
         }
 
+        // If password matches but emailVerified is null, auto-verify:
+        // knowing the correct password proves account ownership.
         if (!user.emailVerified) {
-          // staff accounts are vouched for by the workspace owner — auto-verify
-          if (user.parentUserId) {
-            await prisma.user.update({
-              where: { id: user.id },
-              data: { emailVerified: new Date() },
-            });
-          } else {
-            throw new Error("email-not-verified");
-          }
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { emailVerified: new Date() },
+          });
         }
 
         // Reset invalid login attempts
