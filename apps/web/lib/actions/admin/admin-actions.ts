@@ -272,7 +272,10 @@ export const resetUserPasswordAction = masterAdminActionClient
     await prisma.$transaction([
       prisma.user.update({
         where: { id: userId },
-        data: { passwordHash: await hashPassword(newPassword) },
+        data: {
+          passwordHash: await hashPassword(newPassword),
+          emailVerified: new Date(),
+        },
       }),
       prisma.adminAuditLog.create({
         data: {

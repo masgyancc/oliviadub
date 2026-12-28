@@ -311,6 +311,7 @@ export const authOptions: NextAuthOptions = {
             image: true,
             invalidLoginAttempts: true,
             emailVerified: true,
+            parentUserId: true,
           },
         });
 
@@ -340,7 +341,15 @@ export const authOptions: NextAuthOptions = {
         }
 
         if (!user.emailVerified) {
-          throw new Error("email-not-verified");
+          // staff accounts are vouched for by the workspace owner — auto-verify
+          if (user.parentUserId) {
+            await prisma.user.update({
+              where: { id: user.id },
+              data: { emailVerified: new Date() },
+            });
+          } else {
+            throw new Error("email-not-verified");
+          }
         }
 
         // Reset invalid login attempts
