@@ -4,6 +4,7 @@ import { addDomainToVercel } from "@/lib/api/domains/add-domain-vercel";
 import { markDomainAsDeleted } from "@/lib/api/domains/mark-domain-deleted";
 import { removeDomainFromVercel } from "@/lib/api/domains/remove-domain-vercel";
 import { invalidateUserAccess } from "@/lib/auth/platform-access";
+import { PASSWORD_RESET_TOKEN_EXPIRY } from "@/lib/auth/constants";
 import { upgradeOwnedWorkspacesToEnterprise } from "@/lib/brewcc/enterprise-plan";
 import {
   getAllowUserDomains,
@@ -11,8 +12,10 @@ import {
 } from "@/lib/brewcc/platform-settings";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@dub/email";
+import ResetPasswordLink from "@dub/email/templates/reset-password-link";
 import { APP_DOMAIN } from "@dub/utils";
 import { AccountStatus } from "@prisma/client";
+import { randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import * as z from "zod/v4";
 import { masterAdminActionClient } from "../safe-action";
@@ -244,6 +247,55 @@ export const setAllowUserDomainsAction = masterAdminActionClient
         fromValue: before ? "on" : "off",
         toValue: enabled ? "on" : "off",
       },
+    });
+
+    revalidatePath("/admin", "layout");
+  });
+
+export const resetUserPasswordAction = masterAdminActionClient
+  .inputSchema(z.object({ userId: z.string().min(1) }))
+  .action(async ({ parsedInput, ctx }) => {
+    const { userId } = parsedInput;
+
+    const target = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true },
+    });
+
+    if (!target || !target.email) {
+      throw new Error("User not found or has no email.");
+    }
+
+    const token = randomBytes(32).toString("hex");
+
+    await prisma.$transaction([
+      prisma.passwordResetToken.deleteMany({
+        where: { identifier: target.email },
+      }),
+      prisma.passwordResetToken.create({
+        data: {
+          identifier: target.email,
+          token,
+          expires: new Date(Date.now() + PASSWORD_RESET_TOKEN_EXPIRY * 1000),
+        },
+      }),
+    ]);
+
+    await prisma.adminAuditLog.create({
+      data: {
+        actorId: ctx.user.id,
+        action: "user.reset_password",
+        targetUserId: userId,
+      },
+    });
+
+    await sendEmail({
+      subject: "BrewCC: Password reset instructions",
+      to: target.email,
+      react: ResetPasswordLink({
+        email: target.email,
+        url: `${APP_DOMAIN}/auth/reset-password/${token}`,
+      }),
     });
 
     revalidatePath("/admin", "layout");

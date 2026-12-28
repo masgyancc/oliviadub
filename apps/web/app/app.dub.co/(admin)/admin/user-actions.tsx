@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  resetUserPasswordAction,
   updateUserRoleAction,
   updateUserStatusAction,
 } from "@/lib/actions/admin/admin-actions";
@@ -53,6 +54,11 @@ export function UserActions({
 
   const role$ = useAction(updateUserRoleAction, {
     onSuccess: onDone("User role updated."),
+    onError: ({ error }) => toast.error(error.serverError || "Failed."),
+  });
+
+  const resetPassword$ = useAction(resetUserPasswordAction, {
+    onSuccess: onDone("Password reset email sent."),
     onError: ({ error }) => toast.error(error.serverError || "Failed."),
   });
 
@@ -147,6 +153,17 @@ export function UserActions({
           className="h-8 w-auto px-3 text-xs"
         />
       )}
+      <Button
+        variant="secondary"
+        text="Reset password"
+        loading={resetPassword$.isPending}
+        onClick={() => {
+          if (confirm("Send a password reset email to this user?")) {
+            resetPassword$.execute({ userId });
+          }
+        }}
+        className="h-8 w-auto px-3 text-xs"
+      />
     </div>
   );
 }

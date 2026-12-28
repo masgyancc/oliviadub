@@ -15,6 +15,7 @@ const forbidden = () =>
 const READ_ONLY_PATHS = [
   /^\/api\/workspaces\/[^/]+$/,
   /^\/api\/domains$/,
+  /^\/api\/domains\/shared$/,
   /^\/api\/tags$/,
   /^\/api\/folders$/,
   /^\/api\/links\/metatags$/,
