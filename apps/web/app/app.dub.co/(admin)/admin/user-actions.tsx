@@ -39,6 +39,8 @@ export function UserActions({
   const router = useRouter();
   const [reasonFor, setReasonFor] = useState<StatusAction | null>(null);
   const [reason, setReason] = useState("");
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
 
   const onDone = (message: string) => () => {
     toast.success(message);
@@ -58,7 +60,12 @@ export function UserActions({
   });
 
   const resetPassword$ = useAction(resetUserPasswordAction, {
-    onSuccess: onDone("Password reset email sent."),
+    onSuccess: () => {
+      toast.success("Password updated.");
+      setShowResetPassword(false);
+      setNewPassword("");
+      router.refresh();
+    },
     onError: ({ error }) => toast.error(error.serverError || "Failed."),
   });
 
@@ -101,6 +108,47 @@ export function UserActions({
             variant="secondary"
             text="Cancel"
             onClick={() => setReasonFor(null)}
+            className="h-8 w-auto px-3 text-xs"
+          />
+        </div>
+      </form>
+    );
+  }
+
+  if (showResetPassword) {
+    return (
+      <form
+        className="flex flex-col gap-2 sm:min-w-64"
+        onSubmit={(e) => {
+          e.preventDefault();
+          resetPassword$.execute({ userId, newPassword });
+        }}
+      >
+        <input
+          type="password"
+          className="w-full rounded-md border border-neutral-300 p-2 text-sm"
+          placeholder="New password (min 8 characters)"
+          minLength={8}
+          required
+          value={newPassword}
+          onChange={(e) => setNewPassword(e.target.value)}
+        />
+        <div className="flex gap-2">
+          <Button
+            type="submit"
+            variant="primary"
+            text="Set password"
+            loading={resetPassword$.isPending}
+            className="h-8 w-auto px-3 text-xs"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            text="Cancel"
+            onClick={() => {
+              setShowResetPassword(false);
+              setNewPassword("");
+            }}
             className="h-8 w-auto px-3 text-xs"
           />
         </div>
@@ -156,12 +204,7 @@ export function UserActions({
       <Button
         variant="secondary"
         text="Reset password"
-        loading={resetPassword$.isPending}
-        onClick={() => {
-          if (confirm("Send a password reset email to this user?")) {
-            resetPassword$.execute({ userId });
-          }
-        }}
+        onClick={() => setShowResetPassword(true)}
         className="h-8 w-auto px-3 text-xs"
       />
     </div>
